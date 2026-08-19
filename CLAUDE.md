@@ -1,142 +1,68 @@
-# リリース手順
+# Working in this repository
 
-- npmへの直接publishは禁止。必ずCI（GitHub Actions）経由でリリースする
-- 手順: バージョンbump → コミット → タグ作成・push → GitHub Releaseを作成 → release CIが npm publish・mcpbのリリース添付・MCP Registry公開まで自動実行
-- mcpbの手動アップロードは不要（CIの Upload release asset ステップが自動添付する）
-- server.json の description は **MCP Registry の100文字制限** あり。超えると release CI の Registry publish が422で失敗する（npm publishは成功してしまうので注意）
-- server.json / manifest.json のversionはCIがタグから自動更新するため、ローカルでは package.json のみbumpすればよい
-- `npm publish` をローカルで実行しない
-- GitHub Releaseのノートは以下のフォーマットで日英併記する:
-  - セクション: `### 新機能 / New Features`、`### 改善 / Improvements`、`### バグ修正 / Bug Fixes`、`### ドキュメント / Docs`、`### その他 / Other`（該当があるもののみ）
-  - 各項目は「日本語説明 / English description」の1行形式
-  - デザイナーなど非エンジニアにもわかりやすい表現にする
-  - Full ChangelogリンクやPRリンクは不要
+This is a **fork** of [ie3jp/illustrator-mcp-server](https://github.com/ie3jp/illustrator-mcp-server) (MIT), retargeted from general Illustrator automation to one job: rebuilding scientific figures as editable artwork, with proof that the result is structurally correct.
 
-# プロモーション計画
+Upstream gave us hands — 63 Illustrator tools, UUID identity, `note` metadata, PNG export. It had no way to prove a rebuilt figure is *right*. That proof is what this fork adds.
 
-## 登録済み
-- Glama (READMEにバッジあり)
+## Do not publish
 
-## MCP公式ディレクトリ
-- modelcontextprotocol/servers のREADMEリストはメンテナンス終了、MCP Registryへ移行中
-- MCP Registry への登録を検討
+Upstream's release process (npm publish via CI, MCP Registry, mcpb attachment) does **not** apply here and its `CLAUDE.md` describing it has been replaced by this file. The `npm publish` job has been removed from CI. Do not publish this package, do not tag releases expecting a publish, and do not push to `upstream`.
 
-## すぐできること
-- **Smithery / mcp.so** — MCP系ディレクトリに登録
-- **X/Twitter で動画デモ** — Claudeと対話してIllustratorが動く短い動画
-- **Reddit** — r/ClaudeAI, r/AdobeIllustrator, r/graphic_design に投稿
+The `upstream` remote points at ie3jp's repository. Fetch from it to merge improvements; never push to it.
 
-## 記事・コンテンツ
-- **Zenn / note / Qiita** — 日本のデザイナー・DTP界隈向け実践記事（例:「入稿チェックをAIに任せてみた」）
-- **YouTube / ショート動画** — 「AIでIllustratorを操作してみた」系
+## The two channels
 
-## 中長期
-- **Adobe Community Forum** — Illustratorユーザーが直接集まる場所。使い方紹介として投稿。ターゲットにダイレクトに届くので優先度高い
-- **Product Hunt** — 出すのは問題ないがMCP系のupvoteは全体的に低調。やるなら「ついで」の温度感で
-- **デザイン系メディア寄稿** — CreatorZine等
+The whole design rests on separating two kinds of evidence:
 
-## デモ動画の録画
+| Channel | Mechanism | Proves |
+|---|---|---|
+| Geometry | `audit_figure` — deterministic, read-only | internal correctness: containment, alignment, text fit, connector routing, raster declarations, trace signatures |
+| Appearance | `export` to PNG, compared by the model against the reference crop | resemblance |
 
-### 概要
-Claude Desktop + Illustrator を左右に並べ、プロンプト自動入力→MCP経由でIllustratorを操作する様子を録画する。
+Neither is sufficient. A traced figure passes every geometric check and is worthless; a good-looking render says nothing about structure. Never let `audit_figure` returning `passed: true` be reported as "the figure is correct" — it means "no hard geometric failure".
 
-### 3パターンのデモ
+## Layout
 
-| # | スクリプト | 内容 | カラー |
-|---|-----------|------|--------|
-| 1 | `demo/record_01_business_card.sh` | 名刺 "KUMO Studio" | CMYK |
-| 2 | `demo/record_02_poster.sh` | A3ポスター "SYNC TOKYO 2026" | CMYK |
-| 3 | `demo/record_03_logo.sh` | ロゴ3案 "Slow Drip" | RGB |
-
-### 録画の実行手順
-
-```bash
-# 0. 事前準備
-#    - Claude Desktop と Illustrator を起動しておく
-#    - Claude Desktop で新しいチャットを開いておく
-#    - 前回の .mov ファイルが残っていたら削除する（上書きできないため）
-
-# 1. スクリプト実行（ウィンドウ配置→録画開始→タイピング→送信を一括）
-bash demo/record_01_business_card.sh
-
-# 2. Claude Desktop が作業完了するまで待つ
-#    - スクロールが止まったら End キーで最下部に飛ばす
-#    - Continue ボタンが出たら手動で押す
-
-# 3. 完了したら Ctrl+C で録画停止
-
-# 4. 次のパターンは新しいチャットで繰り返し
-bash demo/record_02_poster.sh
-bash demo/record_03_logo.sh
+```
+src/jsx/helpers/common.jsx   upstream helpers — keep merges clean, edit sparingly
+src/jsx/helpers/sifm.jsx     this fork's helpers (prepended to every tool call)
+src/jsx/audit.jsx            the auditor        — loaded on demand
+src/jsx/connector.jsx        connector emulation — loaded on demand
+src/jsx/sequence.jsx         batched construction — loaded on demand
+src/tools/utility/audit-figure.ts
+src/tools/modify/{add-connector,reflow-connectors,draw-sequence,raster-gate}.ts
+skills/                      the four Claude Code role skills
 ```
 
-### スクリプトの中身
+Fork helpers live in `sifm.jsx`, not `common.jsx`, so merging upstream stays a fast-forward. `loadJsxModule(name)` reads `src/jsx/<name>.jsx` on demand, so the big modules are not prepended to all 67 tool calls.
 
-各スクリプトは以下を自動実行する:
-1. Claude Desktop（左）+ Illustrator（右）をサブディスプレイ上に配置
-2. `screencapture -v` でサブディスプレイを録画開始（バックグラウンド）
-3. 英数キーでIME切替 → プロンプトを1文字ずつタイピング（delay 0.002）→ Cmd+Enter で送信
+## Rules that are easy to break
 
-### ウィンドウ配置（サブディスプレイ EV2785, 1280x720）
+**ExtendScript is ES3.** No `let`/`const`, arrow functions, template literals, `Array.prototype.map/filter/forEach/indexOf`, `Object.keys`, `Math.hypot`, `String.prototype.trim`, `JSON`, `Map`/`Set`. Everything is hand-rolled in `sifm.jsx`.
 
-```bash
-# AppleScript座標: サブが上にあるため Y が負の値
-osascript -e '
-tell application "System Events"
-    tell process "Claude"
-        set position of window 1 to {0, -720}
-        set size of window 1 to {640, 720}
-    end tell
-    tell process "Illustrator"
-        set position of window 1 to {640, -720}
-        set size of window 1 to {640, 720}
-    end tell
-end tell'
-```
+**`ensureUUID()` must run before the first `setNoteMeta()`** on an item. `common.jsx` pins the UUID to `note[0..35]`; metadata written first pushes it off offset 0 and `findItemByUUID` stops resolving. `sifmTag()` does this in the right order — use it.
 
-- ディスプレイ配置が変わったら座標の再取得が必要（`NSScreen` で確認）
-- Illustrator は AppleScript の `set position` で負のY座標を受け付けないことがある。その場合は手動でサブに移動してからスクリプトを実行する
+**Write free text with `sifmSetMeta`, not `setNoteMeta`.** The encoding is `UUID::key=value::key=value`, so a value containing `::` truncates on read — which would silently pass a raster declaration.
 
-### 自動タイピング
+**`doc.pageItems` is recursive; `layer.pageItems` and `group.pageItems` are not.** The collector makes one flat pass over `doc.pageItems`; anything walking a group must recurse explicitly.
 
-```bash
-osascript -e '
-tell application "System Events" to key code 102
-delay 0.5
-tell application "Claude" to activate
-delay 1
-set inputText to "ここにプロンプト"
-tell application "System Events"
-    repeat with c in (characters of inputText)
-        keystroke c
-        delay 0.002
-    end repeat
-    delay 0.5
-    keystroke return using command down
-end tell'
-```
+**Illustrator snapshots `pageItems` within a single script run.** Objects created earlier in the *same* execution are invisible to a later query unless you `app.redraw()` first. `sifmCollect` does this. Without it, `draw_sequence`'s `audit_after` under-reports while still saying `passed: true` — an audit that manufactures confidence is worse than no audit.
 
-- `key code 102`（英数キー）でIMEを英語に切り替えてから入力
-- `delay 0.002` でタイピング速度を調整（小さいほど速い）
-- 日本語テキストは未対応（`keystroke` はASCIIのみ。クリップボード経由の別方式が必要）
-- 改行は `keystroke return using shift down`（Shift+Enter）。通常の Enter は送信になるため
-- 送信は `keystroke return`（Enter）
-- アクセシビリティ権限が必要（System Preferences → Privacy & Security → Accessibility）
+**Connectors do not follow their objects.** An arrow is a `PathItem` with no relationship to the box it points at. Bindings live in `note` metadata; `reflow_connectors` re-solves the geometry; the auditor reports `connector-detached` when the drawn path disagrees with the binding. Any tool that moves objects needs a reflow afterwards.
 
-### screencapture オプション
-- `-R x,y,w,h` — 録画範囲の矩形指定
-- `-V seconds` — 秒数指定で自動停止（`-v` だとCtrl+Cで手動停止）
-- `-k` — クリックを表示
-- `-g` — マイク音声も録る
-- 同名ファイルが既に存在すると録画失敗する。事前に削除すること
+**Illustrator exposes no arrowhead property to scripting.** Arrowheads are drawn as filled triangles tagged `sifmType=arrowhead` and excluded from connector-intrusion candidates.
 
-### スクロール
-- Claude Desktop の自動スクロールが止まった場合は `End` キーで最下部に飛ばせる
+## Enforce invariants at creation, not in the auditor
 
-### 注意事項
-- OpenScreen（`~/Dropbox/__playground/openScreen`）はElectron製GUIアプリでCLI非対応。ズーム演出等の加工が必要な場合はGUIで使う
-- Illustrator の英語化は `application.xml` の `installedLanguages` を `en_US` に変更（sudo必要、要再起動）。ただし効かない場合あり
+Semantic tagging and the raster gate live on the creation path on purpose. An auditor-only check is bypassed by simply not auditing, and an ungated `place_image` makes the whole reconstruction premise optional. This is also why `draw_sequence` has no image op.
 
-## データ (2026-03)
-- npm月間DL: 933 (3/23リリース)
-- 紹介するたびにスパイクが出る → 定期的に違う切り口で露出するのが効果的
+## Testing
+
+`npm test` (vitest) runs anywhere: the ported geometry is pure ES3, so `test/unit/sifm-geometry.test.ts` loads the `.jsx` files into a VM and tests the Liang–Barsky and segment-crossing maths without Illustrator. Add new `.jsx` files to that test's `FILES` list so they are at least parse-checked.
+
+Note `test/unit/jsx-syntax.test.ts` skips any `jsxCode` template containing `${...}` interpolation, so tools built from modules are not covered by it — which is the reason the modules are real `.jsx` files with their own parse test.
+
+**Anything touching Illustrator must be tested on macOS with Illustrator running.** Automation permission is under System Settings → Privacy & Security → Automation. When testing:
+
+- create your own document with `create_document` and close it with `save: false`; never touch or save a document the user has open;
+- the create tools call `activate`, which brings Illustrator to the front — if a human interacts with it mid-run, results are contaminated. Prefer a quiet machine, and re-run in isolation before believing a surprising failure.

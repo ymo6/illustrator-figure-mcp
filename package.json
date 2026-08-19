@@ -1,25 +1,24 @@
 {
-  "name": "illustrator-mcp-server",
-  "version": "1.6.2",
+  "name": "illustrator-figure-mcp",
+  "version": "0.1.0",
   "mcpName": "io.github.ie3jp/illustrator-mcp-server",
-  "description": "MCP server for Adobe Illustrator with 63 tools — read, create, and export design data. Everything the official Illustrator MCP (beta) can do and more, on stable Illustrator.",
+  "description": "MCP server that rebuilds scientific figures as editable Adobe Illustrator artwork, with a deterministic structure auditor, a raster gate, and connector bindings. Fork of ie3jp/illustrator-mcp-server.",
   "type": "module",
   "main": "dist/index.js",
   "bin": {
-    "illustrator-mcp-server": "dist/index.js"
+    "illustrator-figure-mcp": "dist/index.js"
   },
   "files": [
-    "dist/**/*"
+    "dist/**/*",
+    "skills/**/*"
   ],
   "scripts": {
     "build": "tsc && node -e \"require('fs').cpSync('src/jsx','dist/jsx',{recursive:true})\" && node -e \"require('esbuild').buildSync({entryPoints:['src/index.ts'],bundle:true,platform:'node',format:'cjs',outfile:'dist/bundle.cjs',define:{'import.meta.url':'_importMetaUrl'},banner:{js:'const _importMetaUrl = require(\\\"url\\\").pathToFileURL(__filename).href;'}})\"",
     "dev": "node -e \"require('fs').cpSync('src/jsx','dist/jsx',{recursive:true})\" && tsc --watch",
     "start": "node dist/index.js",
-    "prepublishOnly": "npm run build",
     "test": "vitest run",
     "test:watch": "vitest",
-    "pack:mcpb": "npm run build && npm ci --omit=dev && npx @anthropic-ai/mcpb pack && npm install",
-    "release": "npm run build && npm test && git push && git push --tags"
+    "pack:mcpb": "npm run build && npm ci --omit=dev && npx @anthropic-ai/mcpb pack && npm install"
   },
   "keywords": [
     "mcp",
@@ -32,10 +31,6 @@
     "svg"
   ],
   "license": "MIT",
-  "repository": {
-    "type": "git",
-    "url": "https://github.com/ie3jp/illustrator-mcp-server.git"
-  },
   "homepage": "https://github.com/ie3jp/illustrator-mcp-server",
   "bugs": {
     "url": "https://github.com/ie3jp/illustrator-mcp-server/issues"
