@@ -73,6 +73,10 @@ export function register(server: McpServer): void {
           .number()
           .optional()
           .describe('Anchor points above which an untagged path is treated as traced artwork (default 60).'),
+        trace_group_child_threshold: z
+          .number()
+          .optional()
+          .describe('Untagged paths inside one untagged group above which it is treated as traced or pasted artwork (default 8).'),
         binding_tolerance: z
           .number()
           .optional()

@@ -37,6 +37,7 @@ function sifmAuditFigure(a) {
   var maxFindings = Number(a.max_findings === void 0 ? 300 : a.max_findings);
   var traceAnchorThreshold = Number(a.trace_anchor_threshold === void 0 ? 60 : a.trace_anchor_threshold);
   var bindingTol = Number(a.binding_tolerance === void 0 ? 2 : a.binding_tolerance);
+  var traceGroupChildThreshold = Number(a.trace_group_child_threshold === void 0 ? 8 : a.trace_group_child_threshold);
   var declaredObjectCount = (a.declared_object_count === void 0 || a.declared_object_count === null)
     ? -1 : Number(a.declared_object_count);
 
@@ -101,11 +102,21 @@ function sifmAuditFigure(a) {
     rec = records[i];
     b = rec.bounds;
 
-    if (b.width <= 0 || b.height <= 0) {
+    // A closed shape needs extent on both axes. An open path — a straight
+    // connector, a rule, an axis line — has a zero-extent axis by construction,
+    // so it is only degenerate when it has no extent at all.
+    var openPath = (rec.kind === 'path' || rec.kind === 'compound-path') && !rec.closed;
+    var degenerate = openPath
+      ? (b.width <= 0 && b.height <= 0)
+      : (b.width <= 0 || b.height <= 0);
+
+    if (degenerate) {
       addFinding('non-positive-dimensions', 'hard', [rec.id],
-        "'" + rec.id + "' has bounds " + fmtRect(b) + ' — width or height is zero or negative.',
-        'Recreate the object with a positive width and height, or remove it if it was created in error.',
-        'Every object has strictly positive width and height.');
+        "'" + rec.id + "' has bounds " + fmtRect(b) + (openPath
+          ? ' — the path has no extent on either axis, so it draws nothing.'
+          : ' — width or height is zero or negative.'),
+        'Recreate the object with a positive size, or remove it if it was created in error.',
+        'Every closed object has positive width and height; every path has extent on at least one axis.');
     }
 
     // Artboard containment. Fully outside is only unambiguously wrong in a
@@ -530,6 +541,20 @@ function sifmAuditFigure(a) {
     }
   }
 
+  // Primary detector: a bulk drop of untagged geometry inside an untagged group,
+  // which is precisely the footprint of Image Trace's expandTracing() or a paste.
+  for (i = 0; i < records.length; i++) {
+    rec = records[i];
+    if (rec.kind !== 'group' || rec.sifmType) continue;
+    var foreign = sifmUntaggedPathDescendants(rec.item);
+    if (foreign >= traceGroupChildThreshold) {
+      addFinding('trace-signature', 'hard', [rec.id],
+        "Untagged group '" + rec.id + "' contains " + foreign + ' untagged paths (threshold ' + traceGroupChildThreshold + '). A bulk drop of untagged geometry in a single group is the footprint of Image Trace or of pasted vector art, not of figure construction.',
+        'Delete the group and rebuild the region as named, semantically typed objects. Tracing preserves appearance and destroys the structure — the editable semantics — that this figure is supposed to have.',
+        'No untagged group of bulk foreign geometry remains in the document.');
+    }
+  }
+
   for (i = 0; i < heavyPaths.length; i++) {
     rec = heavyPaths[i];
     addFinding('trace-signature', 'hard', [rec.id],
@@ -538,7 +563,7 @@ function sifmAuditFigure(a) {
       'No untagged high-anchor-count path remains in the document.');
   }
 
-  if (declaredObjectCount >= 0 && untaggedPaths > Math.max(4, declaredObjectCount * 3)) {
+  if (declaredObjectCount >= 0 && untaggedPaths > Math.max(4, declaredObjectCount)) {
     addFinding('trace-signature', 'hard', ['(document)'],
       'The document holds ' + untaggedPaths + ' untagged paths, far above the declared inventory of ' + declaredObjectCount + ' object(s). Bulk untagged geometry indicates traced or pasted artwork rather than constructed figure objects.',
       'Reconcile the document against the draw log: delete artwork this session did not create, and rebuild those regions as named objects.',
@@ -575,6 +600,7 @@ function sifmAuditFigure(a) {
       text_overflow_tolerance: textTol,
       large_raster_area_ratio: largeRasterRatio,
       trace_anchor_threshold: traceAnchorThreshold,
+      trace_group_child_threshold: traceGroupChildThreshold,
       binding_tolerance: bindingTol
     },
     object_counts: {

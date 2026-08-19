@@ -250,6 +250,36 @@ function sifmAnchorCount(item) {
   return 0;
 }
 
+/**
+ * Count untagged path descendants of a group.
+ *
+ * This is the sharpest available trace signature. Image Trace's expandTracing()
+ * drops a single untagged GroupItem holding a pile of untagged paths, and a pasted
+ * vector figure looks the same. Anchor-point density alone does not catch it: a
+ * traced *diagram* yields many simple paths, not a few dense ones.
+ *
+ * Note layer.pageItems and group.pageItems return direct children only (unlike
+ * doc.pageItems, which is recursive), so this recurses explicitly.
+ */
+function sifmUntaggedPathDescendants(item) {
+  var kids;
+  try { kids = item.pageItems; } catch (e) { return 0; }
+  var count = 0;
+  for (var i = 0; i < kids.length; i++) {
+    var k = kids[i];
+    var tn = '';
+    try { tn = k.typename; } catch (e) { continue; }
+    if (tn === 'GroupItem') {
+      count += sifmUntaggedPathDescendants(k);
+      continue;
+    }
+    if (tn !== 'PathItem' && tn !== 'CompoundPathItem') continue;
+    if (sifmType(k)) continue; // built through this server — not foreign geometry
+    count++;
+  }
+  return count;
+}
+
 // --- テキストあふれ検出 / text overflow detection ---
 
 /**
@@ -337,10 +367,18 @@ function sifmCollect(artboardRect, opts) {
     var rawName = '';
     try { rawName = sifmTrim(it.name || ''); } catch (e) { rawName = ''; }
 
+    // Open paths (lines, connectors) legitimately have a zero-extent axis; closed
+    // shapes do not. Non-path items are treated as closed.
+    var closed = true;
+    try {
+      if (it.typename === 'PathItem') closed = it.closed === true;
+    } catch (e) { closed = true; }
+
     out.push({
       item: it,
       id: sifmSemanticId(it),
       name: rawName,
+      closed: closed,
       uuid: extractUUIDFromNote((function () { try { return it.note || ''; } catch (e) { return ''; } })()),
       kind: getItemType(it),
       sifmType: sifmType(it),
