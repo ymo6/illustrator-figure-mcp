@@ -288,6 +288,11 @@ function sifmAuditFigure(a) {
     // separate filled triangles at the shaft tip. They are part of the connector,
     // not obstacles in its way.
     if (rec.sifmType === 'arrowhead') continue;
+    // A label that belongs to an edge is meant to sit on that edge. draw.io models
+    // edge labels as child cells of the edge, so the reference implementation never
+    // saw them as vertices; in Illustrator they must be separate objects, so the
+    // exemption has to be explicit.
+    if (rec.sifmType === 'edge-label') continue;
     if (b.width <= 2 || b.height <= 2) continue;
     if ((b.width * b.height) / abArea >= 0.18) continue;
     candidates.push(rec);

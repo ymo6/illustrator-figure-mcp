@@ -64,7 +64,10 @@ function sifmConnectorRoute(solved, routing, waypoints) {
     return pts;
   }
 
-  if (String(routing || 'straight').toLowerCase() !== 'orthogonal') {
+  var mode = String(routing || 'straight').toLowerCase();
+  // 'curved' is a two-anchor path whose shape comes from its direction handles,
+  // so the route is the same pair of endpoints.
+  if (mode !== 'orthogonal') {
     return [solved.start, solved.end];
   }
 
@@ -80,6 +83,57 @@ function sifmConnectorRoute(solved, routing, waypoints) {
   }
   var midY = (s.y + e.y) / 2;
   return [s, { x: s.x, y: midY }, { x: e.x, y: midY }, e];
+}
+
+/** Unit vector pointing out of a box through the named site. */
+function sifmSiteOutward(site) {
+  var s = String(site || 'center').toLowerCase();
+  if (s === 'top') return { x: 0, y: -1 };
+  if (s === 'bottom') return { x: 0, y: 1 };
+  if (s === 'left') return { x: -1, y: 0 };
+  if (s === 'right') return { x: 1, y: 0 };
+  return { x: 0, y: 0 };
+}
+
+/**
+ * Bezier control points for a curved run, leaving and arriving perpendicular to
+ * the attachment edges. This is the shape pathway diagrams actually use: the run
+ * leaves the source edge straight, bends, and arrives at the target edge straight,
+ * so the arrowhead reads as pointing squarely into the box.
+ */
+function sifmCurveControls(start, end, sourceSite, targetSite, strength) {
+  var dist = sifmHypot(end.x - start.x, end.y - start.y);
+  var k = dist * (typeof strength === 'number' ? strength : 0.45);
+  var so = sifmSiteOutward(sourceSite);
+  var to = sifmSiteOutward(targetSite);
+  return {
+    c1: { x: start.x + so.x * k, y: start.y + so.y * k },
+    c2: { x: end.x + to.x * k, y: end.y + to.y * k }
+  };
+}
+
+/**
+ * Turn a two-anchor path into a single cubic segment by setting the direction
+ * handles. Illustrator's setEntirePath only makes corner points, so the curve has
+ * to be applied afterwards.
+ */
+function sifmApplyCurve(shaft, start, end, controls, coordSystem, abRect) {
+  var pts;
+  try { pts = shaft.pathPoints; } catch (e) { return false; }
+  if (!pts || pts.length < 2) return false;
+
+  var aiA = webToAiPoint(start.x, start.y, coordSystem, abRect);
+  var aiB = webToAiPoint(end.x, end.y, coordSystem, abRect);
+  var aiC1 = webToAiPoint(controls.c1.x, controls.c1.y, coordSystem, abRect);
+  var aiC2 = webToAiPoint(controls.c2.x, controls.c2.y, coordSystem, abRect);
+
+  pts[0].anchor = aiA;
+  pts[0].leftDirection = aiA;
+  pts[0].rightDirection = aiC1;
+  pts[1].anchor = aiB;
+  pts[1].rightDirection = aiB;
+  pts[1].leftDirection = aiC2;
+  return true;
 }
 
 /** Convert a web-coordinate polyline to the [[x,y],...] document array setEntirePath wants. */
@@ -139,7 +193,7 @@ function sifmClearArrowheads(connUuid) {
  * (Re)draw the arrowheads for a connector so they match its current route.
  * Colour is taken from the shaft's stroke so the head never disagrees with the line.
  */
-function sifmSyncArrowheads(shaft, connUuid, route, arrowStart, arrowEnd, size, coordSystem, abRect) {
+function sifmSyncArrowheads(shaft, connUuid, route, arrowStart, arrowEnd, size, coordSystem, abRect, tangents) {
   sifmClearArrowheads(connUuid);
   if (route.length < 2) return 0;
 
@@ -150,9 +204,14 @@ function sifmSyncArrowheads(shaft, connUuid, route, arrowStart, arrowEnd, size, 
   try { if (shaft.stroked) strokeColor = shaft.strokeColor; } catch (e) {}
 
   var made = 0;
+  // On a curve the chord is the wrong direction — take the tangent from the
+  // adjacent control point so the head sits square to the arriving curve.
+  var endFrom = (tangents && tangents.endFrom) ? tangents.endFrom : route[route.length - 2];
+  var startFrom = (tangents && tangents.startFrom) ? tangents.startFrom : route[1];
+
   var heads = [];
-  if (arrowEnd) heads.push({ tip: route[route.length - 1], from: route[route.length - 2], label: 'end' });
-  if (arrowStart) heads.push({ tip: route[0], from: route[1], label: 'start' });
+  if (arrowEnd) heads.push({ tip: route[route.length - 1], from: endFrom, label: 'end' });
+  if (arrowStart) heads.push({ tip: route[0], from: startFrom, label: 'start' });
 
   for (var i = 0; i < heads.length; i++) {
     var tri = sifmDrawArrowhead(layer, heads[i].tip, heads[i].from, size, coordSystem, abRect);
@@ -203,10 +262,18 @@ function sifmReflowConnector(connRec, records, coordSystem, abRect) {
 
   shaft.setEntirePath(sifmRouteToDocPath(route, coordSystem, abRect));
 
+  var tangents = null;
+  if (routing === 'curved' && route.length === 2) {
+    var controls = sifmCurveControls(route[0], route[1], solved.sourceSite, solved.targetSite,
+      Number(sifmGet(shaft, 'sifmCurvature') || 0.45));
+    sifmApplyCurve(shaft, route[0], route[1], controls, coordSystem, abRect);
+    tangents = { startFrom: controls.c1, endFrom: controls.c2 };
+  }
+
   var arrowStart = sifmIsTrue(sifmGet(shaft, 'sifmArrowStart'));
   var arrowEnd = sifmIsTrue(sifmGet(shaft, 'sifmArrowEnd'));
   var size = Number(sifmGet(shaft, 'sifmArrowSize') || 8);
-  sifmSyncArrowheads(shaft, connRec.uuid, route, arrowStart, arrowEnd, size, coordSystem, abRect);
+  sifmSyncArrowheads(shaft, connRec.uuid, route, arrowStart, arrowEnd, size, coordSystem, abRect, tangents);
 
   var moved = 0;
   if (before.length >= 2) {

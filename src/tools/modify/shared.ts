@@ -76,6 +76,10 @@ export const strokeSchema = z
   .object({
     color: colorSchema.describe('Stroke color'),
     width: z.number().optional().describe('Stroke width'),
+    dashes: z
+      .array(z.number())
+      .optional()
+      .describe('Dash pattern in points, e.g. [3, 3] for a dotted line. Empty array or omitted = solid.'),
   })
   .optional();
 
@@ -146,6 +150,14 @@ function applyStroke(item, strokeObj, defaultStroked) {
   if (strokeObj.color) {
     item.strokeColor = createColor(strokeObj.color);
     item.stroked = true;
+  }
+  if (strokeObj.dashes) {
+    // Illustrator wants a plain array of point lengths; [] means solid.
+    var dashArray = [];
+    for (var di = 0; di < strokeObj.dashes.length; di++) {
+      dashArray.push(Number(strokeObj.dashes[di]));
+    }
+    item.strokeDashes = dashArray;
   }
 }
 `;

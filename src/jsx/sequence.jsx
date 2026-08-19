@@ -166,6 +166,13 @@ function sifmRunSequence(params) {
         var arrowEnd = op.arrow_end !== false;
         var arrowSize = (typeof op.arrow_size === 'number') ? op.arrow_size : 8;
 
+        var tangents = null;
+        if (String(op.routing || '').toLowerCase() === 'curved' && route.length === 2) {
+          var controls = sifmCurveControls(route[0], route[1], solved.sourceSite, solved.targetSite, op.curvature);
+          sifmApplyCurve(item, route[0], route[1], controls, coordSystem, abRect);
+          tangents = { startFrom: controls.c1, endFrom: controls.c2 };
+        }
+
         var connUuid = sifmTag(item, 'connector');
         sifmSetMeta(item, 'sifmSource', sourceRec.id);
         sifmSetMeta(item, 'sifmTarget', targetRec.id);
@@ -175,7 +182,8 @@ function sifmRunSequence(params) {
         sifmSetMeta(item, 'sifmArrowStart', arrowStart ? 'true' : 'false');
         sifmSetMeta(item, 'sifmArrowEnd', arrowEnd ? 'true' : 'false');
         sifmSetMeta(item, 'sifmArrowSize', String(arrowSize));
-        sifmSyncArrowheads(item, connUuid, route, arrowStart, arrowEnd, arrowSize, coordSystem, abRect);
+        if (typeof op.curvature === 'number') sifmSetMeta(item, 'sifmCurvature', String(op.curvature));
+        sifmSyncArrowheads(item, connUuid, route, arrowStart, arrowEnd, arrowSize, coordSystem, abRect, tangents);
 
         entry.uuid = connUuid;
         entry.source = sourceRec.id;

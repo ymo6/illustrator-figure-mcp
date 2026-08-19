@@ -208,15 +208,49 @@ function sifmAiPointToWeb(x, y, artboardRect) {
  * Illustrator has no connector primitive, so this reads the PathItem's anchor
  * points — the drawn truth, independent of any declared binding.
  */
-function sifmPathRoute(item, artboardRect) {
+function sifmPathRoute(item, artboardRect, samples) {
   var route = [];
   var pts;
   try { pts = item.pathPoints; } catch (e) { return route; }
-  if (!pts) return route;
-  for (var i = 0; i < pts.length; i++) {
-    var a;
-    try { a = pts[i].anchor; } catch (e) { continue; }
-    route.push(sifmAiPointToWeb(a[0], a[1], artboardRect));
+  if (!pts || pts.length === 0) return route;
+
+  var steps = Number(samples === void 0 ? 8 : samples);
+  if (steps < 1) steps = 1;
+
+  function near(p, q) {
+    return Math.abs(p[0] - q[0]) < 1e-6 && Math.abs(p[1] - q[1]) < 1e-6;
+  }
+
+  try {
+    route.push(sifmAiPointToWeb(pts[0].anchor[0], pts[0].anchor[1], artboardRect));
+  } catch (e) { return route; }
+
+  for (var i = 0; i + 1 < pts.length; i++) {
+    var a0, r0, a1, l1;
+    try {
+      a0 = pts[i].anchor;   r0 = pts[i].rightDirection;
+      a1 = pts[i + 1].anchor; l1 = pts[i + 1].leftDirection;
+    } catch (e) { continue; }
+
+    // A segment whose handles sit on their anchors is a straight line; anything
+    // else is a real cubic and must be sampled, or the auditor would test a chord
+    // that is not where the ink is.
+    if (near(r0, a0) && near(l1, a1)) {
+      route.push(sifmAiPointToWeb(a1[0], a1[1], artboardRect));
+      continue;
+    }
+
+    for (var s = 1; s <= steps; s++) {
+      var t = s / steps;
+      var mt = 1 - t;
+      var w0 = mt * mt * mt;
+      var w1 = 3 * mt * mt * t;
+      var w2 = 3 * mt * t * t;
+      var w3 = t * t * t;
+      var bx = w0 * a0[0] + w1 * r0[0] + w2 * l1[0] + w3 * a1[0];
+      var by = w0 * a0[1] + w1 * r0[1] + w2 * l1[1] + w3 * a1[1];
+      route.push(sifmAiPointToWeb(bx, by, artboardRect));
+    }
   }
   return route;
 }

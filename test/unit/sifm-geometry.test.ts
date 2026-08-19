@@ -262,3 +262,76 @@ describe('sifmAreaTextOverset', () => {
     expect(ctx.sifmAreaTextOverset(frame('area', 'abcdef', [4]), 5)).toBeNull();
   });
 });
+
+describe('curved connector geometry', () => {
+  it('points site normals out of the box', () => {
+    expect(ctx.sifmSiteOutward('top')).toEqual({ x: 0, y: -1 });
+    expect(ctx.sifmSiteOutward('bottom')).toEqual({ x: 0, y: 1 });
+    expect(ctx.sifmSiteOutward('left')).toEqual({ x: -1, y: 0 });
+    expect(ctx.sifmSiteOutward('right')).toEqual({ x: 1, y: 0 });
+    expect(ctx.sifmSiteOutward('center')).toEqual({ x: 0, y: 0 });
+  });
+
+  it('places control points along the exit normals', () => {
+    // A vertical run leaving a bottom edge and arriving at a top edge: both handles
+    // extend along Y, which is what makes the arrowhead arrive square to the box.
+    const c = ctx.sifmCurveControls({ x: 100, y: 0 }, { x: 300, y: 100 }, 'bottom', 'top', 0.5);
+    const dist = Math.hypot(200, 100);
+    expect(c.c1).toEqual({ x: 100, y: 0 + dist * 0.5 });
+    expect(c.c2).toEqual({ x: 300, y: 100 - dist * 0.5 });
+  });
+
+  it('scales curvature with the run length', () => {
+    const near = ctx.sifmCurveControls({ x: 0, y: 0 }, { x: 0, y: 10 }, 'bottom', 'top', 0.45);
+    const far = ctx.sifmCurveControls({ x: 0, y: 0 }, { x: 0, y: 100 }, 'bottom', 'top', 0.45);
+    expect(far.c1.y).toBeGreaterThan(near.c1.y);
+  });
+
+  it('defaults curvature when none is given', () => {
+    const c = ctx.sifmCurveControls({ x: 0, y: 0 }, { x: 0, y: 100 }, 'bottom', 'top', undefined);
+    expect(c.c1.y).toBeCloseTo(45);
+  });
+});
+
+describe('sifmPathRoute', () => {
+  // Minimal PathItem stand-in. Illustrator y is up, so web y is negated.
+  const pathItem = (points: Array<{ a: number[]; l?: number[]; r?: number[] }>) => ({
+    pathPoints: Object.assign(
+      points.map((p) => ({ anchor: p.a, leftDirection: p.l ?? p.a, rightDirection: p.r ?? p.a })),
+      { length: points.length },
+    ),
+  });
+
+  it('returns the anchors for a straight segment', () => {
+    const route = ctx.sifmPathRoute(pathItem([{ a: [0, 0] }, { a: [100, 0] }]), null);
+    expect(route).toHaveLength(2);
+    // toBeCloseTo, not toEqual: negating y to get web coordinates turns 0 into -0.
+    expect(route[0].x).toBeCloseTo(0);
+    expect(route[0].y).toBeCloseTo(0);
+    expect(route[1].x).toBeCloseTo(100);
+    expect(route[1].y).toBeCloseTo(0);
+  });
+
+  it('flattens a curved segment so the audit tests the drawn ink, not the chord', () => {
+    // Handles pulled off the anchors: a real cubic that bulges away from the chord.
+    const item = pathItem([
+      { a: [0, 0], r: [50, 50] },
+      { a: [100, 0], l: [50, 50] },
+    ]);
+    const route = ctx.sifmPathRoute(item, null, 8);
+    expect(route).toHaveLength(9); // start + 8 samples
+    // Midpoint of this cubic sits off the straight chord (y=0), which is the whole point.
+    const mid = route[4];
+    expect(Math.abs(mid.y)).toBeGreaterThan(1);
+  });
+
+  it('honours the sample count', () => {
+    const item = pathItem([{ a: [0, 0], r: [10, 10] }, { a: [100, 0], l: [90, 10] }]);
+    expect(ctx.sifmPathRoute(item, 0, 4)).toHaveLength(5);
+    expect(ctx.sifmPathRoute(item, 0, 16)).toHaveLength(17);
+  });
+
+  it('survives an empty path', () => {
+    expect(ctx.sifmPathRoute(pathItem([]), null)).toEqual([]);
+  });
+});

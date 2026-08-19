@@ -47,6 +47,8 @@ Illustrator has no connector primitive. An arrow is a `PathItem` and has no rela
 
 `add_connector` records the binding (source, target, attachment sites) on the path. `reflow_connectors` re-solves the geometry from the objects' current bounds. `audit_figure` reports `connector-detached` when the drawn path no longer agrees with its binding.
 
+Routing is `straight`, `orthogonal`, or `curved` — a bezier that leaves and arrives perpendicular to the attachment edges, which is the standard pathway-diagram look and makes arrowheads read as pointing squarely into their target. The auditor samples the actual curve rather than the chord between anchors, so it checks where the ink is.
+
 **Any operation that moves or resizes a connected object must be followed by `reflow_connectors`.** Arrowheads are drawn as filled triangles, since Illustrator exposes no arrowhead property to scripting.
 
 ## Install

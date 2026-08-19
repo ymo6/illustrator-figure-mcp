@@ -66,6 +66,13 @@ if (preflight) {
 
       // sifmTag first: it calls ensureUUID, which must precede any setNoteMeta so
       // the UUID stays pinned to the first 36 characters of note.
+      var tangents = null;
+      if (String(params.routing || "").toLowerCase() === "curved" && route.length === 2) {
+        var controls = sifmCurveControls(route[0], route[1], solved.sourceSite, solved.targetSite, params.curvature);
+        sifmApplyCurve(shaft, route[0], route[1], controls, coordSystem, abRect);
+        tangents = { startFrom: controls.c1, endFrom: controls.c2 };
+      }
+
       var uuid = sifmTag(shaft, "connector");
       sifmSetMeta(shaft, "sifmSource", sourceRec.id);
       sifmSetMeta(shaft, "sifmTarget", targetRec.id);
@@ -75,8 +82,9 @@ if (preflight) {
       sifmSetMeta(shaft, "sifmArrowStart", arrowStart ? "true" : "false");
       sifmSetMeta(shaft, "sifmArrowEnd", arrowEnd ? "true" : "false");
       sifmSetMeta(shaft, "sifmArrowSize", String(arrowSize));
+      if (typeof params.curvature === "number") sifmSetMeta(shaft, "sifmCurvature", String(params.curvature));
 
-      var heads = sifmSyncArrowheads(shaft, uuid, route, arrowStart, arrowEnd, arrowSize, coordSystem, abRect);
+      var heads = sifmSyncArrowheads(shaft, uuid, route, arrowStart, arrowEnd, arrowSize, coordSystem, abRect, tangents);
 
       writeResultFile(RESULT_PATH, {
         uuid: uuid,
@@ -120,10 +128,14 @@ export function register(server: McpServer): void {
         source_site: siteSchema,
         target_site: siteSchema,
         routing: z
-          .enum(['straight', 'orthogonal'])
+          .enum(['straight', 'orthogonal', 'curved'])
           .optional()
           .default('straight')
-          .describe('"straight" draws a direct line; "orthogonal" draws a right-angled elbow.'),
+          .describe('"straight" draws a direct line; "orthogonal" a right-angled elbow; "curved" a bezier that leaves and arrives perpendicular to the attachment edges (the usual pathway-diagram look).'),
+        curvature: z
+          .number()
+          .optional()
+          .describe('Curve strength 0..1 for routing "curved" (default 0.45)'),
         waypoints: z
           .array(z.object({ x: z.number(), y: z.number() }))
           .optional()
