@@ -14,7 +14,7 @@ import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
 
 const JSX_DIR = join(dirname(fileURLToPath(import.meta.url)), '../../src/jsx');
-const FILES = ['helpers/common.jsx', 'helpers/sifm.jsx', 'connector.jsx', 'audit.jsx'];
+const FILES = ['helpers/common.jsx', 'helpers/sifm.jsx', 'connector.jsx', 'audit.jsx', 'sequence.jsx'];
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 let ctx: any;
@@ -41,10 +41,11 @@ describe('fork JSX loads', () => {
     });
   }
 
-  it('exposes the audit entry point and connector emulation', () => {
+  it('exposes the audit entry point, connector emulation, and batch runner', () => {
     expect(typeof ctx.sifmAuditFigure).toBe('function');
     expect(typeof ctx.sifmReflowConnector).toBe('function');
     expect(typeof ctx.sifmSolveConnector).toBe('function');
+    expect(typeof ctx.sifmRunSequence).toBe('function');
   });
 });
 

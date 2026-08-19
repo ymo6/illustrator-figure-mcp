@@ -338,6 +338,16 @@ function sifmCollect(artboardRect, opts) {
   opts = opts || {};
   var doc = app.activeDocument;
   var out = [];
+
+  // Illustrator snapshots pageItems within a single script run: objects created
+  // earlier in THIS execution are otherwise invisible here. That only bites when
+  // drawing and auditing in one round trip (draw_sequence with audit_after), which
+  // is exactly the call the loop depends on. redraw() commits pending changes.
+  if (!opts.skipRedraw) {
+    try { app.redraw(); } catch (e) {}
+  }
+  try { invalidateArtboardCache(); } catch (e) {}
+
   var items = doc.pageItems;
 
   for (var i = 0; i < items.length; i++) {

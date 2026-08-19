@@ -80,6 +80,7 @@ import { register as registerConvertCoordinate } from './read/convert-coordinate
 import { register as registerAuditFigure } from './utility/audit-figure.js';
 import { register as registerAddConnector } from './modify/add-connector.js';
 import { register as registerReflowConnectors } from './modify/reflow-connectors.js';
+import { register as registerDrawSequence } from './modify/draw-sequence.js';
 
 export function registerAllTools(server: McpServer): void {
   // Phase 1: 基本読み取りツール
@@ -162,4 +163,5 @@ export function registerAllTools(server: McpServer): void {
   registerAuditFigure(server);
   registerAddConnector(server);
   registerReflowConnectors(server);
+  registerDrawSequence(server);
 }
