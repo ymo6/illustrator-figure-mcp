@@ -2,7 +2,7 @@
 
 This is a **fork** of [ie3jp/illustrator-mcp-server](https://github.com/ie3jp/illustrator-mcp-server) (MIT), retargeted from general Illustrator automation to one job: rebuilding scientific figures as editable artwork, with proof that the result is structurally correct.
 
-Upstream gave us hands — 63 Illustrator tools, UUID identity, `note` metadata, PNG export. It had no way to prove a rebuilt figure is *right*. That proof is what this fork adds.
+Upstream gave us hands — 66 Illustrator tools, UUID identity, `note` metadata, PNG export. It had no way to prove a rebuilt figure is *right*. That proof is what this fork adds.
 
 ## Do not publish
 
@@ -34,7 +34,7 @@ src/tools/modify/{add-connector,reflow-connectors,draw-sequence,raster-gate}.ts
 skills/                      the four Claude Code role skills
 ```
 
-Fork helpers live in `sifm.jsx`, not `common.jsx`, so merging upstream stays a fast-forward. `loadJsxModule(name)` reads `src/jsx/<name>.jsx` on demand, so the big modules are not prepended to all 67 tool calls.
+Fork helpers live in `sifm.jsx`, not `common.jsx`, so merging upstream stays a fast-forward. `loadJsxModule(name)` reads `src/jsx/<name>.jsx` on demand, so the big modules are not prepended to all 71 tool calls.
 
 ## Rules that are easy to break
 

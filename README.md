@@ -92,7 +92,7 @@ Each region must pass before the next begins; then the whole figure runs the sam
 | `reflow_connectors` | re-solve connector geometry after objects move |
 | `fit_text` | resolve overset area text — resizing the frame with `modify_object` does not reflow it |
 
-Plus the raster gate on `place_image`, and semantic tagging on every `create_*` tool. The other 63 tools are upstream's.
+Plus the raster gate on `place_image`, and semantic tagging on every `create_*` tool. The remaining 66 tools are upstream's (71 in total).
 
 `draw_sequence` is the one to reach for: nine objects — boxes, area-text labels, two bound connectors — build and audit in roughly 750ms, where one call per object would be nine round trips.
 
