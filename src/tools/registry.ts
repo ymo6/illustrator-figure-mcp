@@ -81,6 +81,7 @@ import { register as registerAuditFigure } from './utility/audit-figure.js';
 import { register as registerAddConnector } from './modify/add-connector.js';
 import { register as registerReflowConnectors } from './modify/reflow-connectors.js';
 import { register as registerDrawSequence } from './modify/draw-sequence.js';
+import { register as registerFitText } from './modify/fit-text.js';
 
 export function registerAllTools(server: McpServer): void {
   // Phase 1: 基本読み取りツール
@@ -164,4 +165,5 @@ export function registerAllTools(server: McpServer): void {
   registerAddConnector(server);
   registerReflowConnectors(server);
   registerDrawSequence(server);
+  registerFitText(server);
 }

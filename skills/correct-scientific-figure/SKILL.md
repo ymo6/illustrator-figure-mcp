@@ -56,6 +56,7 @@ Order operations by dependency: decomposition and creation → geometry → text
 | Intent | Tool |
 |---|---|
 | Move, resize, restyle, retext | `modify_object` |
+| Resolve overset text | `fit_text` |
 | Create several objects at once | `draw_sequence` |
 | Align to a shared edge or centre | `align_objects` |
 | Layer order | `set_z_order` |
@@ -85,7 +86,13 @@ Make equal-role objects equal in size first (`modify_object`). Align the intende
 
 ### Text is overset (`text-overflow`)
 
-The frame contains more characters than it lays out, so the tail is invisible in the export. Enlarge the frame, reduce the font size, or shorten the copy — set explicit bounds rather than relying on autofit. Never outline the text or convert it to a raster to make the overflow disappear; that destroys editability to hide a defect.
+The frame holds more characters than it lays out, so the tail is invisible in the export.
+
+**Use `fit_text`, not `modify_object`.** Resizing a text frame as an object does not reflow area text: measured on Illustrator 30.3, widening a frame from 90pt to 200pt left the same 39 characters overset on one line. `fit_text` grows the text path first — preserving the planned type size — and reduces the font size toward `min_font_size` only if that is not enough. Pass `max_width`/`max_height` to keep it inside the planned layout.
+
+If `fit_text` returns `resolved: false`, it exhausted the allowed growth and the font floor: shorten the copy, raise the ceilings, or accept a smaller `min_font_size` deliberately.
+
+Never outline the text or convert it to a raster to make the overflow disappear; that destroys editability to hide a defect.
 
 ### A raster is still composite
 

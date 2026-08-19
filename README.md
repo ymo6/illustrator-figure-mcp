@@ -90,6 +90,7 @@ Each region must pass before the next begins; then the whole figure runs the sam
 | `draw_sequence` | build a whole region in one round trip, optionally auditing in the same call |
 | `add_connector` | create a connector bound to two objects by name |
 | `reflow_connectors` | re-solve connector geometry after objects move |
+| `fit_text` | resolve overset area text — resizing the frame with `modify_object` does not reflow it |
 
 Plus the raster gate on `place_image`, and semantic tagging on every `create_*` tool. The other 63 tools are upstream's.
 
