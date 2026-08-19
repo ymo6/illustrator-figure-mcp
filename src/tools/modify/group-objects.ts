@@ -49,7 +49,7 @@ if (preflight) {
         group.clipped = true;
       }
 
-      var uuid = ensureUUID(group);
+      var uuid = sifmTag(group, params.semantic_type || "group");
       writeResultFile(RESULT_PATH, {
         success: true,
         uuid: uuid,
@@ -77,6 +77,11 @@ export function register(server: McpServer): void {
           .optional()
           .default(false)
           .describe('Create as clipping group. The last UUID becomes the clip path (topmost). Example: [content-uuid, mask-uuid] — mask-uuid clips content-uuid.'),
+        semantic_type: z
+          .string()
+          .optional()
+          .describe('Semantic figure role recorded on the object for auditing (default: "group"). ' +
+            'Use the role this object plays in the figure, e.g. box, panel, label, axis, connector, container.'),
       },
       annotations: WRITE_ANNOTATIONS,
     },

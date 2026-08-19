@@ -76,6 +76,11 @@ import { register as registerCreatePathText } from './modify/create-path-text.js
 import { register as registerSelectObjects } from './modify/select-objects.js';
 import { register as registerConvertCoordinate } from './read/convert-coordinate.js';
 
+// Scientific figure reconstruction (this fork)
+import { register as registerAuditFigure } from './utility/audit-figure.js';
+import { register as registerAddConnector } from './modify/add-connector.js';
+import { register as registerReflowConnectors } from './modify/reflow-connectors.js';
+
 export function registerAllTools(server: McpServer): void {
   // Phase 1: 基本読み取りツール
   registerGetDocumentInfo(server);
@@ -152,4 +157,9 @@ export function registerAllTools(server: McpServer): void {
   registerCreatePathText(server);
   registerSelectObjects(server);
   registerConvertCoordinate(server);
+
+  // 科学図の再構築 / scientific figure reconstruction
+  registerAuditFigure(server);
+  registerAddConnector(server);
+  registerReflowConnectors(server);
 }

@@ -1,8 +1,13 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
-import { executeToolJsx } from '../tool-executor.js';
+import { executeToolJsx, formatToolResult } from '../tool-executor.js';
 import { coordinateSystemSchema } from '../session.js';
 import { WRITE_ANNOTATIONS } from './shared.js';
+import {
+  RASTER_DECLARATION_SCHEMA,
+  rasterMetaJsx,
+  validateRasterDeclarations,
+} from './raster-gate.js';
 
 /**
  * place_image — 画像の配置（リンク/埋め込み）
@@ -21,6 +26,8 @@ if (preflight) {
     var params = readParamsFile(PARAMS_PATH);
     var doc = app.activeDocument;
     var coordSystem = params.coordinate_system || "artboard-web";
+    // 一度だけ解決する（位置指定がない場合でも verifyItem が同じ座標系を使えるように）
+    var abRect = (coordSystem === "artboard-web") ? getActiveArtboardRect() : null;
 
     var filePath = params.file_path;
     var imgFile = new File(filePath);
@@ -49,7 +56,6 @@ if (preflight) {
 
       // Position
       if (typeof params.x === "number" && typeof params.y === "number") {
-        var abRect = (coordSystem === "artboard-web") ? getActiveArtboardRect() : null;
         var pos = webToAiPoint(params.x, params.y, coordSystem, abRect);
         placed.left = pos[0];
         placed.top = pos[1];
@@ -83,6 +89,8 @@ if (preflight) {
         resultItem.name = params.name || "";
       }
 
+      // ラスターゲートの申告を対象アイテムに保存する（監査で再検証するため）
+      ${rasterMetaJsx('resultItem')}
       var uuid = ensureUUID(resultItem);
       var bounds = resultItem.geometricBounds;
       var widthPt = bounds[2] - bounds[0];
@@ -112,7 +120,12 @@ export function register(server: McpServer): void {
     {
       title: 'Place Image',
       description:
-        'Place a raster or PDF image file (PNG, JPG, TIFF, PSD, PDF, etc.) into the document as a linked or embedded image. SVG is NOT supported here because PlacedItems produces a non-editable linked artwork — use import_svg_as_editable instead to bring SVG content in as editable paths/text. Note: Illustrator will be activated (brought to foreground) during execution.',
+        'Place a raster or PDF image file (PNG, JPG, TIFF, PSD, PDF, etc.) into the document as a linked or embedded image. ' +
+        'GATED: this server reconstructs figures as editable objects, so a raster is only accepted when it is provably ' +
+        'irreducible — you must supply all five raster declarations and they must pass validation. If the content can be ' +
+        'redrawn (text, borders, arrows, legends, axes, tables, regular plots), use create_rectangle / create_path / ' +
+        'create_text_frame instead. SVG is NOT supported here because PlacedItems produces a non-editable linked artwork — ' +
+        'use import_svg_as_editable instead. Note: Illustrator will be activated (brought to foreground) during execution.',
       inputSchema: {
         file_path: z.string().describe('Absolute path to the image file'),
         x: z.number().optional().describe('X position'),
@@ -124,11 +137,20 @@ export function register(server: McpServer): void {
           .describe('Embed the image instead of linking (default: false)'),
         layer_name: z.string().optional().describe('Target layer name'),
         name: z.string().optional().describe('Object name'),
+        semantic_type: z
+          .string()
+          .optional()
+          .describe('Semantic figure role (default: "raster")'),
+        ...RASTER_DECLARATION_SCHEMA,
         coordinate_system: coordinateSystemSchema,
       },
       annotations: WRITE_ANNOTATIONS,
     },
     async (params) => {
+      // 作成前にゲートを通す。監査側だけで検査すると「置いてから監査しない」で回避できる。
+      const refusal = validateRasterDeclarations(params);
+      if (refusal) return formatToolResult(refusal);
+
       return executeToolJsx(jsxCode, params, { activate: true, resolveCoordinate: true });
     },
   );

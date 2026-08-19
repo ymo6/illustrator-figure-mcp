@@ -71,7 +71,7 @@ if (preflight) {
       path.name = params.name;
     }
 
-    var uuid = ensureUUID(path);
+    var uuid = sifmTag(path, params.semantic_type || "path");
     writeResultFile(RESULT_PATH, { uuid: uuid, coordinateSystem: coordSystem, verified: verifyItem(path, coordSystem, abRect) });
   } catch (e) {
     writeResultFile(RESULT_PATH, { error: true, message: "Failed to create path: " + e.message, line: e.line });
@@ -116,6 +116,11 @@ export function register(server: McpServer): void {
         stroke: strokeSchema.describe('Stroke settings'),
         layer_name: z.string().optional().describe('Target layer name'),
         name: z.string().optional().describe('Object name'),
+        semantic_type: z
+          .string()
+          .optional()
+          .describe('Semantic figure role recorded on the object for auditing (default: "path"). ' +
+            'Use the role this object plays in the figure, e.g. box, panel, label, axis, connector, container.'),
         coordinate_system: coordinateSystemSchema,
       },
       annotations: WRITE_ANNOTATIONS,

@@ -51,7 +51,7 @@ if (preflight) {
         charAttrs.size = params.font_size;
       }
 
-      var uuid = ensureUUID(tf);
+      var uuid = sifmTag(tf, params.semantic_type || "label");
       var resultData = { success: true, uuid: uuid, verified: verifyItem(tf) };
       if (fontCandidates !== null) {
         resultData.font_warning = "Font '" + params.font_name + "' not found. Text frame created with default font.";
@@ -84,6 +84,11 @@ export function register(server: McpServer): void {
         font_size: z.number().optional().describe('Font size (pt)'),
         layer_name: z.string().optional().describe('Target layer name'),
         name: z.string().optional().describe('Object name'),
+        semantic_type: z
+          .string()
+          .optional()
+          .describe('Semantic figure role recorded on the object for auditing (default: "label"). ' +
+            'Use the role this object plays in the figure, e.g. box, panel, label, axis, connector, container.'),
       },
       annotations: WRITE_ANNOTATIONS,
     },

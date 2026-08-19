@@ -119,13 +119,39 @@ const _esmCandidate = path.resolve(__dir, '../jsx/helpers/common.jsx');
 const _cjsCandidate = path.resolve(__dir, 'jsx/helpers/common.jsx');
 const JSX_HELPERS_PATH = existsSync(_esmCandidate) ? _esmCandidate : _cjsCandidate;
 
+// フォーク固有ヘルパー / fork-specific helpers.
+// common.jsx は上流、sifm.jsx はこのフォークの追加分。分離しておくと上流マージが楽。
+const JSX_SIFM_PATH = path.resolve(path.dirname(JSX_HELPERS_PATH), 'sifm.jsx');
+
 // helpers ファイルをメモリにキャッシュ（毎回のディスク読み込みを排除）
 let _helpersCache: string | null = null;
 async function getHelpers(): Promise<string> {
   if (!_helpersCache) {
-    _helpersCache = await fs.readFile(JSX_HELPERS_PATH, 'utf-8');
+    // sifm.jsx は common.jsx の関数（ensureUUID 等）に依存するため必ず後に連結する
+    const [common, sifm] = await Promise.all([
+      fs.readFile(JSX_HELPERS_PATH, 'utf-8'),
+      fs.readFile(JSX_SIFM_PATH, 'utf-8'),
+    ]);
+    _helpersCache = `${common}\n${sifm}`;
   }
   return _helpersCache;
+}
+
+// 必要なときだけ読み込む JSX モジュール（audit 等）。
+// 全ツールに前置される helpers とは別扱いにして、通常ツールのペイロードを膨らませない。
+const JSX_DIR = path.dirname(path.dirname(JSX_HELPERS_PATH));
+const _moduleCache = new Map<string, string>();
+
+/**
+ * src/jsx/<name>.jsx を読み込む（メモリキャッシュ付き）。
+ * helpers の後ろに連結して使う前提。
+ */
+export async function loadJsxModule(name: string): Promise<string> {
+  const cached = _moduleCache.get(name);
+  if (cached) return cached;
+  const code = await fs.readFile(path.resolve(JSX_DIR, `${name}.jsx`), 'utf-8');
+  _moduleCache.set(name, code);
+  return code;
 }
 
 // タイムアウト設定（ms）

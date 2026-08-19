@@ -70,11 +70,25 @@ describe('modify tool schemas', () => {
     expect(schema.safeParse({}).success).toBe(false);
   });
 
-  it('place_image schema accepts non-svg path, advertises SVG is rejected', () => {
+  it('place_image requires the raster-gate declarations', () => {
     const schema = captureInputSchema(registerPlaceImage);
-    expect(schema.safeParse({ file_path: '/tmp/x.png' }).success).toBe(true);
+
+    // This fork gates raster placement: a bare file_path is no longer sufficient,
+    // because an ungated place_image makes the whole reconstruction premise optional.
+    expect(schema.safeParse({ file_path: '/tmp/x.png' }).success).toBe(false);
+
+    const declared = {
+      file_path: '/tmp/x.png',
+      raster_reason: 'confocal micrograph of DAPI-stained nuclei — continuous-tone pixel data',
+      source_is_tightly_cropped: true,
+      atomic_raster_unit: true,
+      contains_reconstructable_content: false,
+      decomposition_note: 'Panel border, scale bar, and channel label rebuilt as editable objects.',
+    };
+    expect(schema.safeParse(declared).success).toBe(true);
+
     // Note: SVG runtime rejection is enforced in the JSX layer, not the schema.
-    expect(schema.safeParse({ file_path: '/tmp/x.svg' }).success).toBe(true);
+    expect(schema.safeParse({ ...declared, file_path: '/tmp/x.svg' }).success).toBe(true);
   });
 
   it('removes coordinate_system from tools that do not use coordinates', () => {

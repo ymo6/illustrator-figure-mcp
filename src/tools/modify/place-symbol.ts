@@ -40,7 +40,7 @@ if (preflight) {
           var abRect = getArtboardRectByIndex(abIndex);
           si.position = webToAiPoint(params.x, params.y, coordSystem, abRect);
         }
-        var uuid = ensureUUID(si);
+        var uuid = sifmTag(si, params.semantic_type || "symbol");
         writeResultFile(RESULT_PATH, { success: true, uuid: uuid, symbolName: params.symbol_name, verified: verifyItem(si) });
       }
     } else if (params.action === "replace") {
@@ -92,6 +92,11 @@ export function register(server: McpServer): void {
           .string()
           .optional()
           .describe('UUID of existing symbol item (for replace action)'),
+        semantic_type: z
+          .string()
+          .optional()
+          .describe('Semantic figure role recorded on the object for auditing (default: "symbol"). ' +
+            'Use the role this object plays in the figure, e.g. box, panel, label, axis, connector, container.'),
         coordinate_system: coordinateSystemSchema,
       },
       annotations: WRITE_ANNOTATIONS,
