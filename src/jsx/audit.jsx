@@ -472,20 +472,24 @@ function sifmAuditFigure(a) {
     // The axis with the larger spread is the axis the series runs along.
     var verticalSeries = (maxCY - minCY) >= (maxCX - minCX);
 
-    var crossMin = null, crossMax = null;
+    // A repeated series is aligned if ANY of its cross-axis edges agree: columns in
+    // a bar chart share a baseline, not their tops, and flagging that as
+    // misalignment would be wrong. Take the best-aligned edge and judge on that.
     var groupIds = [];
+    var groupBounds = [];
     for (i = 0; i < group.length; i++) {
-      var cv = verticalSeries ? group[i].bounds.x : group[i].bounds.y;
-      if (crossMin === null || cv < crossMin) crossMin = cv;
-      if (crossMax === null || cv > crossMax) crossMax = cv;
       groupIds.push(group[i].id);
+      groupBounds.push(group[i].bounds);
     }
-    var crossSpread = crossMax - crossMin;
+
+    var bestFit = sifmBestCrossAxisSpread(groupBounds, verticalSeries);
+    var crossSpread = bestFit.spread;
+
     if (crossSpread > alignTol) {
       addFinding('repeated-series-misalignment', 'hard', groupIds,
-        "Repeated series '" + groupKey.substring(1) + "' runs " + (verticalSeries ? 'vertically' : 'horizontally') + ' but its members differ by ' + sifmRound2(crossSpread) + ' pt on the cross axis, above the ' + alignTol + ' pt tolerance.',
-        'Align the series members with align_objects on the cross axis (' + (verticalSeries ? 'left edges' : 'top edges') + '), keeping the outermost members fixed so the planned outer bounds survive.',
-        'Cross-axis edges of a repeated series are equal within the alignment tolerance.');
+        "Repeated series '" + groupKey.substring(1) + "' runs " + (verticalSeries ? 'vertically' : 'horizontally') + ' but no cross-axis edge lines up: the best is the ' + bestFit.edge + ' edge, still spread over ' + sifmRound2(crossSpread) + ' pt, above the ' + alignTol + ' pt tolerance.',
+        'Align the series members with align_objects on whichever edge the design shares (' + (verticalSeries ? 'left, right, or horizontal centre' : 'top, bottom, or vertical centre') + '), keeping the outermost members fixed so the planned outer bounds survive.',
+        'At least one cross-axis edge of a repeated series is equal within the alignment tolerance.');
     }
 
     // Insertion-sort along the series axis (ES3: no stable Array.sort contract worth trusting here).

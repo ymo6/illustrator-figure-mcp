@@ -335,3 +335,49 @@ describe('sifmPathRoute', () => {
     expect(ctx.sifmPathRoute(pathItem([]), null)).toEqual([]);
   });
 });
+
+describe('sifmBestCrossAxisSpread', () => {
+  const bar = (x: number, top: number, h: number) => ({ x, y: top, width: 40, height: h });
+
+  it('accepts bar-chart columns, which share a baseline rather than tops', () => {
+    // The regression this exists for: judging only the leading (top) edge flags
+    // every histogram as misaligned, because the heights are the data.
+    const bars = [bar(0, 100, 200), bar(50, 40, 260), bar(100, 170, 130)];
+    const fit = ctx.sifmBestCrossAxisSpread(bars, false);
+    expect(fit.edge).toBe('bottom');
+    expect(fit.spread).toBeCloseTo(0);
+  });
+
+  it('accepts a top-aligned row', () => {
+    const row = [bar(0, 50, 100), bar(50, 50, 140), bar(100, 50, 80)];
+    const fit = ctx.sifmBestCrossAxisSpread(row, false);
+    expect(fit.edge).toBe('top');
+    expect(fit.spread).toBeCloseTo(0);
+  });
+
+  it('accepts a centre-aligned row', () => {
+    const row = [bar(0, 50, 100), bar(50, 40, 120), bar(100, 30, 140)];
+    const fit = ctx.sifmBestCrossAxisSpread(row, false);
+    expect(fit.edge).toBe('centre');
+    expect(fit.spread).toBeCloseTo(0);
+  });
+
+  it('still reports a row where no edge agrees', () => {
+    const row = [bar(0, 50, 100), bar(50, 62, 130), bar(100, 80, 175)];
+    const fit = ctx.sifmBestCrossAxisSpread(row, false);
+    expect(fit.spread).toBeGreaterThan(1);
+  });
+
+  it('uses the x edges for a vertical series', () => {
+    const col = [{ x: 20, y: 0, width: 100, height: 30 },
+                 { x: 20, y: 50, width: 160, height: 30 },
+                 { x: 20, y: 100, width: 80, height: 30 }];
+    const fit = ctx.sifmBestCrossAxisSpread(col, true);
+    expect(fit.edge).toBe('left');
+    expect(fit.spread).toBeCloseTo(0);
+  });
+
+  it('handles an empty list without throwing', () => {
+    expect(ctx.sifmBestCrossAxisSpread([], false).spread).toBe(0);
+  });
+});

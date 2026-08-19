@@ -453,6 +453,44 @@ function sifmFindRecord(records, key) {
   return null;
 }
 
+/**
+ * Which cross-axis edge of a repeated series lines up best, and by how much.
+ *
+ * A series is aligned if ANY shared edge agrees: bar-chart columns share a
+ * baseline rather than their tops, so judging only the leading edge would flag
+ * every histogram as misaligned.
+ *
+ * @param {Array} boundsList - web-coordinate bounds
+ * @param {boolean} verticalSeries - true when the series runs top-to-bottom
+ * @returns {Object} { edge: 'top'|'bottom'|'centre'|'left'|'right', spread: Number }
+ */
+function sifmBestCrossAxisSpread(boundsList, verticalSeries) {
+  var names = verticalSeries ? ['left', 'right', 'centre'] : ['top', 'bottom', 'centre'];
+  var mins = [null, null, null];
+  var maxs = [null, null, null];
+
+  for (var i = 0; i < boundsList.length; i++) {
+    var b = boundsList[i];
+    var vals = verticalSeries
+      ? [b.x, b.x + b.width, b.x + b.width / 2]
+      : [b.y, b.y + b.height, b.y + b.height / 2];
+    for (var k = 0; k < 3; k++) {
+      if (mins[k] === null || vals[k] < mins[k]) mins[k] = vals[k];
+      if (maxs[k] === null || vals[k] > maxs[k]) maxs[k] = vals[k];
+    }
+  }
+
+  if (mins[0] === null) return { edge: names[0], spread: 0 };
+
+  var best = 0;
+  var spread = maxs[0] - mins[0];
+  for (var j = 1; j < 3; j++) {
+    var s = maxs[j] - mins[j];
+    if (s < spread) { spread = s; best = j; }
+  }
+  return { edge: names[best], spread: spread };
+}
+
 /** Anchor point on a rect for a named site: center|top|bottom|left|right. */
 function sifmSitePoint(bounds, site) {
   var s = String(site || 'center').toLowerCase();
