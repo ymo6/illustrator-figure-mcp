@@ -51,6 +51,8 @@ Routing is `straight`, `orthogonal`, or `curved` — a bezier that leaves and ar
 
 **Any operation that moves or resizes a connected object must be followed by `reflow_connectors`.** Arrowheads are drawn as filled triangles, since Illustrator exposes no arrowhead property to scripting.
 
+**[→ Full usage guide](docs/USAGE.md)** — install, core rules, tool reference, two worked examples, and how to read an audit report.
+
 ## Install
 
 ```bash
@@ -97,6 +99,14 @@ Each region must pass before the next begins; then the whole figure runs the sam
 Plus the raster gate on `place_image`, and semantic tagging on every `create_*` tool. The remaining 66 tools are upstream's (71 in total).
 
 `draw_sequence` is the one to reach for: nine objects — boxes, area-text labels, two bound connectors — build and audit in roughly 750ms, where one call per object would be nine round trips.
+
+## Documentation
+
+| | |
+|---|---|
+| [docs/USAGE.md](docs/USAGE.md) | How to use it: install, rules, every tool, worked examples, audit findings, troubleshooting |
+| [CLAUDE.md](CLAUDE.md) | Internals and the constraints that are easy to break, for anyone editing this repo |
+| [skills/](skills) | The four role skills |
 
 ## Development
 
