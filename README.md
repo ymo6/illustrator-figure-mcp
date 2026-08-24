@@ -53,6 +53,8 @@ Grant Automation permission at the first prompt, or via **System Settings → Pr
 
 The schematic above was rebuilt from a reference image: 124 objects, 17 connectors bound to their boxes, 0 rasters. The audit flagged 11 arrows crossing panel titles — *which were in the original figure too*, so it found a legibility bug in the source.
 
+**[→ See it rebuilt pass by pass](docs/WALKTHROUGH.md)**, with the audit output at every step — including the pass where the deterministic audit was silent and only the rendered image caught the problem.
+
 Charts work the same way, except the geometry is computed from data rather than traced:
 
 ![A null-distribution plot rebuilt as editable Illustrator artwork](docs/example-null-distribution.png)
@@ -128,6 +130,7 @@ Each region must pass before the next begins; then the whole figure runs the sam
 | | |
 |---|---|
 | [docs/USAGE.md](docs/USAGE.md) | Install, rules, every tool, worked examples, all audit findings, troubleshooting |
+| [docs/WALKTHROUGH.md](docs/WALKTHROUGH.md) | One real figure rebuilt pass by pass, with the audit output at each step |
 | [CLAUDE.md](CLAUDE.md) | Internals and the constraints that are easy to break, for anyone editing this repo |
 | [skills/](skills) | The four role skills |
 
